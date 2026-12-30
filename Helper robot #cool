@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robo control</title>
+<style>
+:root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#14322d;--go:#0f6e62;--stop:#c22f2f;--line:#b9ccc7}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1c1a;--card:#182b27;--ink:#e6f2ef;--go:#178a7a;--stop:#c93b3b;--line:#35524c}}
+body{margin:0 auto;max-width:420px;padding:16px;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+h1{margin:0 0 12px}h2{font-size:1.05rem;margin:24px 0 8px}
+input,select,textarea{box-sizing:border-box;width:100%;padding:12px;margin-bottom:8px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+button{padding:16px 8px;font:600 1rem system-ui,sans-serif;border:0;border-radius:12px;background:var(--go);color:#fff}
+button:active{opacity:.7}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.f{grid-column:2}.l{grid-column:1}.s{background:var(--stop)}.b{grid-column:2}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+</head>
+<body>
+<h1>Robo control</h1>
+<label for="ip">Robot IP address</label>
+<input id="ip" value="192.168.4.1" inputmode="decimal">
+<div id="msg" aria-live="polite">Ready</div>
+
+
+
+<h2>Voice command</h2>
+<input id="cmd" aria-label="Voice command" placeholder="Tap your keyboard mic: go to kitchen">
+<button id="do" style="width:100%">Do command</button>
+
+<h2>Camera</h2>
+<input id="camip" aria-label="Camera IP address" placeholder="Camera IP address" inputmode="decimal">
+<div class="two">
+<button id="camon">Camera on</button>
+<button id="camoff" class="s">Camera off</button>
+</div>
+<img id="view" alt="Live robot camera" style="width:100%;margin-top:8px" hidden>
+
+<div class="pad" style="margin-top:8px">
+<button data-c="camleft">Look left</button>
+<button data-c="camcenter">Centre</button>
+<button data-c="camright">Look right</button>
+</div>
+
+<h2>Drive</h2>
+<div class="pad">
+<button class="f" data-c="F">Forward</button>
+<button class="l" data-c="L">Left</button>
+<button class="s" data-c="S">Stop</button>
+<button data-c="R">Right</button>
+<button class="b" data-c="B">Back</button>
+</div>
+
+<h2>Go to a room</h2>
+<div class="two">
+<button data-c="hall">Hall</button>
+<button data-c="kitchen">Kitchen</button>
+<button data-c="dining">Dining table</button>
+<button data-c="bedroom1">Bedroom 1</button>
+<button data-c="bedroom2">Bedroom 2</button>
+<button data-c="home">Home (start)</button>
+</div>
+
+<h2>English to Marathi</h2>
+<textarea id="eng" rows="2" aria-label="English words" placeholder="Type in English"></textarea>
+<button id="mr" style="width:100%">Announce in Marathi</button>
+
+<h2>Announce</h2>
+<label for="from">I typed in</label>
+<select id="from"><option value="en">English</option><option value="hi">Hindi</option><option value="mr">Marathi</option></select>
+<label for="lang">Announce in</label>
+<select id="lang">
+<option value="en-IN">English</option>
+<option value="hi-IN">Hindi</option>
+<option value="mr-IN">Marathi</option>
+</select>
+<textarea id="say" rows="3" aria-label="Words to announce" placeholder="Type here, or use the mic on your keyboard"></textarea>
+<button id="tr" style="width:100%;margin-bottom:8px">Translate</button>
+<div class="two">
+<button id="speak">Speak</button>
+<button id="hush" class="s">Stop speaking</button>
+</div>
+
+<details style="margin-top:24px">
+<summary><b>Help: how to use</b></summary>
+<ul>
+<li><b>Robot IP address:</b> type the robot's number from Serial Monitor. Phone and robot must use the same Wi-Fi.</li>
+<li><b>Drive:</b> each tap moves for about 1.5 seconds. Stop stops it.</li>
+<li><b>Rooms:</b> start at the marked Home spot, then tap a room.</li>
+<li><b>Voice command:</b> use your keyboard mic, then tap Do command.</li>
+<li><b>Camera:</b> type the camera's IP address and tap Camera on. Look buttons turn it.</li>
+<li><b>Announce:</b> type words, choose a language and tap Speak. Translate needs internet.</li>
+</ul>
+</details>
+
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{
+  const c=b.dataset.c;
+  $('msg').textContent='Sending '+b.textContent+'…';
+  try{
+    await fetch('http://'+$('ip').value.trim()+'/'+c,{mode:'no-cors',signal:AbortSignal.timeout(3000)});
+    $('msg').textContent='Sent: '+b.textContent;
+  }catch(e){
+    $('msg').textContent='Robot not reached. Check Wi-Fi and IP address.';
+  }
+});
+$('speak').onclick=()=>{
+  if(!window.speechSynthesis){$('msg').textContent='This browser cannot speak. Open the file in Chrome.';return}
+  const text=$('say').value.trim();
+  if(!text){$('msg').textContent='Type something to announce first.';return}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang=$('lang').value;
+  speechSynthesis.speak(u);
+  $('msg').textContent='Speaking';
+};
+$('hush').onclick=()=>window.speechSynthesis&&speechSynthesis.cancel();
+$('tr').onclick=async()=>{
+  const q=$('say').value.trim(),from=$('from').value,to=$('lang').value.slice(0,2);
+  if(!q){$('msg').textContent='Type something to translate first.';return}
+  if(from===to){$('msg').textContent='Choose two different languages.';return}
+  $('msg').textContent='Translating…';
+  try{
+    const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(q)+'&langpair='+from+'|'+to);
+    const d=await r.json();
+    if(Number(d.responseStatus)!==200)throw new Error();
+    $('say').value=d.responseData.translatedText;
+    $('from').value=to;
+    $('msg').textContent='Translated. Check it, then tap Speak.';
+  }catch(e){
+    $('msg').textContent='Could not translate. Check internet and try a shorter sentence.';
+  }
+};
+const words=[['S',['stop','रुको','थांब']],['bedroom1',['bedroom 1','bedroom one']],['bedroom2',['bedroom 2','bedroom two','bedroom to']],['kitchen',['kitchen','रसोई','किचन','स्वयंपाकघर']],['dining',['dining']],['hall',['hall','हॉल']],['home',['home','घर']],['F',['forward','आगे','पुढे']],['B',['back','पीछे','मागे']],['L',['left','बाएं','डावीकडे']],['R',['right','दाएं','उजवीकडे']]];
+$('do').onclick=()=>{
+  const t=$('cmd').value.toLowerCase();
+  const m=words.find(([c,list])=>list.some(w=>t.includes(w)));
+  if(!m){$('msg').textContent='Command not understood. Try: go to kitchen.';return}
+  document.querySelector('[data-c="'+m[0]+'"]').click();
+  $('cmd').value='';
+};
+$('camon').onclick=()=>{
+  const ip=$('camip').value.trim();
+  if(!ip){$('msg').textContent='Type the camera IP address first.';return}
+  $('view').onerror=()=>{$('view').hidden=true;$('msg').textContent='Camera not reached. Check Wi-Fi and IP address.'};
+  $('view').src='http://'+ip+':81/stream';
+  $('view').hidden=false;
+};
+$('camoff').onclick=()=>{
+  $('view').onerror=null;
+  $('view').removeAttribute('src');
+  $('view').hidden=true;
+  $('msg').textContent='Camera view off';
+};
+$('mr').onclick=async()=>{
+  const q=$('eng').value.trim();
+  if(!q){$('msg').textContent='Type something in English first.';return}
+  $('say').value=q;$('from').value='en';$('lang').value='mr-IN';
+  await $('tr').onclick();
+  if($('from').value==='mr')$('speak').click();
+};
+let cmdTimer;
+$('cmd').oninput=()=>{clearTimeout(cmdTimer);cmdTimer=setTimeout(()=>{if($('cmd').value.trim())$('do').click()},1200)};
+setInterval(async()=>{
+  try{
+    const r=await fetch('http://'+$('ip').value.trim()+'/status',{signal:AbortSignal.timeout(2000)});
+    if(await r.text()==='lunch'){
+      $('say').value='दुपारचे जेवण तयार आहे';
+      $('lang').value='mr-IN';
+      $('speak').click();
+    }
+  }catch(e){}
+},3000);
+</script>
+</body>
+</html>
